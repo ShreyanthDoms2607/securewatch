@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Sign In — SecureWatch{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-hero">
+    <h1>Monitor every login.<br />Stop intrusions before breach.</h1>
+    <p>
+      SecureWatch protects authentication endpoints with salted scrypt password hashing,
+      real-time behavioral anomaly scoring, automated IP flagging, and a live SOC command dashboard.
+    </p>
+    <div class="feature-grid">
+      <div class="feature-item">
+        <strong>Brute-Force Detection</strong>
+        <span>Detects repeated failed logins per IP and triggers instant alerts &amp; account locks.</span>
+      </div>
+      <div class="feature-item">
+        <strong>Password Spraying Defense</strong>
+        <span>Flags single IPs probing multiple distinct accounts in a rolling time window.</span>
+      </div>
+      <div class="feature-item">
+        <strong>IP Reputation Engine</strong>
+        <span>Tracks risk scores (0–100) and supports one-click block, unblock, and trust policies.</span>
+      </div>
+      <div class="feature-item">
+        <strong>SOC Audit Telemetry</strong>
+        <span>Full event timeline, automated user-agent fingerprinting, and CSV log export.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <h2>Sign in</h2>
+    <p class="subtitle">All authentication attempts are inspected and logged by SecureWatch IDS.</p>
+
+    <form method="POST" action="{{ url_for('login') }}" id="login-form" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="field">
+        <label for="username">Username or Email</label>
+        <input id="username" name="username" type="text" class="input" placeholder="admin" required autofocus />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="pw-wrap">
+          <input id="password" name="password" type="password" class="input" placeholder="Enter your password" required />
+          <button type="button" class="pw-toggle" data-toggle-pw="password">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="login-submit">
+        Authenticate
+      </button>
+    </form>
+
+    <div class="demo-creds">
+      <strong style="color: var(--text);">Demo Accounts (pre-seeded)</strong>
+      <div class="demo-creds-row">
+        <span class="mono">admin / Admin@Secure2026!</span>
+        <button type="button" class="demo-fill-btn" data-fill-user="admin" data-fill-pw="Admin@Secure2026!">Fill Admin</button>
+      </div>
+      <div class="demo-creds-row">
+        <span class="mono">alex.rivera / User@Demo2026!</span>
+        <button type="button" class="demo-fill-btn" data-fill-user="alex.rivera" data-fill-pw="User@Demo2026!">Fill User</button>
+      </div>
+    </div>
+
+    <div class="auth-footer">
+      New to SecureWatch? <a href="{{ url_for('register') }}">Create a protected account</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

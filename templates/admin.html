@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}SOC Command Center — SecureWatch{% endblock %}
+
+{% block content %}
+<div class="app-layout" data-csrf="{{ csrf_token() }}">
+  <!-- Left Navigation Sidebar -->
+  <aside class="sidebar" aria-label="SOC sections">
+    <div class="nav-section-label">Monitoring</div>
+    <button type="button" class="nav-btn active" data-tab="overview">
+      <span class="nav-btn-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        Overview
+      </span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="alerts">
+      <span class="nav-btn-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Alerts
+      </span>
+      <span class="nav-badge" id="nav-alert-count">0</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="logs">
+      <span class="nav-btn-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+        Login Logs
+      </span>
+    </button>
+
+    <div class="nav-section-label">Response</div>
+    <button type="button" class="nav-btn" data-tab="ips">
+      <span class="nav-btn-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        IP Intelligence
+      </span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="users">
+      <span class="nav-btn-left">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Users &amp; Tests
+      </span>
+    </button>
+
+    <div class="sidebar-footer">
+      <div style="color:var(--text);font-weight:600;margin-bottom:4px;">Detection Policy</div>
+      <div class="mono" style="font-size:11px;line-height:1.6;">
+        Brute-force: &ge;{{ thresholds.brute_force_ip_max_failures }} / {{ thresholds.brute_force_ip_window_min }}m<br/>
+        Lockout: {{ thresholds.account_lockout_failures }} fails ({{ thresholds.account_lockout_minutes }}m)<br/>
+        Spray: &ge;{{ thresholds.spraying_distinct_users }} users / {{ thresholds.spraying_window_min }}m
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main SOC Workspace -->
+  <section class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>SOC Monitoring Console</h1>
+        <p id="last-updated">Live telemetry synchronized · Auto-refresh every 15s</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Refresh
+        </button>
+        <a href="{{ url_for('api_logs_export') }}" class="btn btn-ghost btn-sm">Export CSV</a>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-jump-sim">Run Attack Test</button>
+      </div>
+    </div>
+
+    <!-- KPI Row -->
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">
+          <span>Auth Events (24h)</span>
+          <span class="badge badge-info">Live</span>
+        </div>
+        <div class="kpi-value mono" id="kpi-total">—</div>
+        <div class="kpi-meta"><span id="kpi-success" class="mono">—</span> verified sign-ins</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">
+          <span>Failed &amp; Blocked</span>
+          <span class="badge badge-danger">24h</span>
+        </div>
+        <div class="kpi-value kpi-danger mono" id="kpi-failed">—</div>
+        <div class="kpi-meta"><span id="kpi-locked" class="mono">—</span> locked accounts active</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">
+          <span>Open Alerts</span>
+          <span class="badge badge-critical" id="kpi-crit-badge">0 Critical</span>
+        </div>
+        <div class="kpi-value kpi-warning mono" id="kpi-open-alerts">—</div>
+        <div class="kpi-meta">Requires SOC triage</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">
+          <span>Flagged IPs</span>
+          <span class="badge badge-blocked" id="kpi-blocked-badge">0 Blocked</span>
+        </div>
+        <div class="kpi-value kpi-accent mono" id="kpi-suspicious-ips">—</div>
+        <div class="kpi-meta">Suspicious or banned sources</div>
+      </div>
+    </div>
+
+    <!-- TAB: OVERVIEW -->
+    <div class="tab-panel active" id="tab-overview">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">24-Hour Authentication Telemetry</h2>
+              <div class="card-sub">Hourly distribution of verified, failed, and blocked login attempts.</div>
+            </div>
+            <div class="chart-legend">
+              <span><span class="legend-dot" style="background:var(--accent);"></span>Success</span>
+              <span><span class="legend-dot" style="background:var(--warning);"></span>Failed</span>
+              <span><span class="legend-dot" style="background:var(--danger);"></span>Blocked</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="timeline-chart" aria-label="24-hour login telemetry chart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Threat Posture</h2>
+              <div class="card-sub">Composite risk index &amp; alert taxonomy.</div>
+            </div>
+          </div>
+          <div class="posture-box">
+            <svg class="posture-ring" viewBox="0 0 100 100" aria-label="Threat posture gauge">
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="9"/>
+              <circle id="posture-arc" cx="50" cy="50" r="40" fill="none" stroke="#00e5a0" stroke-width="9"
+                      stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"
+                      transform="rotate(-90 50 50)"/>
+              <text id="posture-text" x="50" y="54" text-anchor="middle" fill="#f8fafc"
+                    font-size="22" font-weight="700" font-family="JetBrains Mono, monospace">0</text>
+            </svg>
+            <div>
+              <div id="posture-label" style="font-size:16px;font-weight:700;color:var(--accent);">Elevated Monitoring</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+                Calculated from recent event risk scores, open alerts, and critical incidents.
+              </div>
+            </div>
+          </div>
+          <div class="breakdown-list" id="threat-breakdown"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:0;">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Priority Alerts</h2>
+            <button type="button" class="btn btn-ghost btn-sm" data-switch-tab="alerts">View All Alerts</button>
+          </div>
+          <div id="overview-alerts" class="alert-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Top Risky IP Sources</h2>
+            <button type="button" class="btn btn-ghost btn-sm" data-switch-tab="ips">Manage IPs</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>IP Address</th>
+                  <th>Status</th>
+                  <th>Fails</th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody id="overview-ips"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ALERTS -->
+    <div class="tab-panel" id="tab-alerts">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Intrusion Alerts &amp; Incident Triage</h2>
+            <div class="card-sub">Acknowledge, resolve, or block offending source IPs directly.</div>
+          </div>
+          <div class="filter-group" id="alert-filters">
+            <button type="button" class="pill active" data-alert-status="ALL">All</button>
+            <button type="button" class="pill" data-alert-status="OPEN">Open</button>
+            <button type="button" class="pill" data-alert-status="ACKNOWLEDGED">Acknowledged</button>
+            <button type="button" class="pill" data-alert-status="RESOLVED">Resolved</button>
+          </div>
+        </div>
+        <div id="alerts-list" class="alert-list"></div>
+      </div>
+    </div>
+
+    <!-- TAB: LOGIN LOGS -->
+    <div class="tab-panel" id="tab-logs">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Authentication Audit Log</h2>
+            <div class="card-sub">Searchable history of login attempts, risk scores, and anomaly flags.</div>
+          </div>
+          <a href="{{ url_for('api_logs_export') }}" class="btn btn-ghost btn-sm">Download CSV</a>
+        </div>
+        <div class="toolbar">
+          <div class="filter-group" id="log-filters">
+            <button type="button" class="pill active" data-log-status="ALL">All</button>
+            <button type="button" class="pill" data-log-status="SUCCESS">Success</button>
+            <button type="button" class="pill" data-log-status="FAILED">Failed</button>
+            <button type="button" class="pill" data-log-status="BLOCKED">Blocked</button>
+            <button type="button" class="pill" data-log-status="LOCKED">Locked</button>
+          </div>
+          <input type="search" id="log-search" class="search-input" placeholder="Search username, IP, reason..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>User</th>
+                <th>IP Address</th>
+                <th>Status</th>
+                <th>Risk</th>
+                <th>Flags</th>
+                <th>Reason / Agent</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: IP INTELLIGENCE -->
+    <div class="tab-panel" id="tab-ips">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">IP Reputation &amp; Blocklist</h2>
+            <div class="card-sub">Review observed source IPs and enforce access policies in real time.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>IP Address</th>
+                <th>Status</th>
+                <th>Failed</th>
+                <th>Succeeded</th>
+                <th>Users Hit</th>
+                <th>Risk Score</th>
+                <th>Reason</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ips-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: USERS & SIMULATOR -->
+    <div class="tab-panel" id="tab-users">
+      <div class="card" style="margin-bottom:18px;" id="simulator-section">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Live Attack Simulator (Safe Test Lab)</h2>
+            <div class="card-sub">Generate synthetic intrusion events using RFC 5737 test IP addresses to see SecureWatch respond immediately.</div>
+          </div>
+          <span class="badge badge-info">Sandbox Safe</span>
+        </div>
+        <div class="sim-grid">
+          <div class="sim-card">
+            <div>
+              <h4>Brute-Force Burst</h4>
+              <p>Sends 5 rapid failed logins against <span class="mono">marcus.chen</span> from <span class="mono">203.0.113.77</span>, triggering account lockout &amp; a CRITICAL alert.</p>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" data-sim="brute_force">Simulate Brute-Force</button>
+          </div>
+          <div class="sim-card">
+            <div>
+              <h4>Password Spraying</h4>
+              <p>Probes 4 different accounts with a <span class="mono">python-requests</span> script agent from <span class="mono">198.51.100.204</span>.</p>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" data-sim="password_spray">Simulate Spraying</button>
+          </div>
+          <div class="sim-card">
+            <div>
+              <h4>Blocked IP Probe</h4>
+              <p>Attempts to sign in as <span class="mono">admin</span> from banned IP <span class="mono">192.0.2.99</span>, verifying gateway rejection.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-sim="blocked_probe">Simulate Blocked Probe</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Registered Accounts</h2>
+            <div class="card-sub">Monitor lockout state, failed attempt streaks, and last verified login.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>State</th>
+                <th>Fail Streak</th>
+                <th>Last Login IP</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Register — SecureWatch{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-hero">
+    <h1>Protected from the first credential.</h1>
+    <p>
+      Every account created in SecureWatch enforces strong password complexity and stores only
+      salted <span class="mono">scrypt</span> cryptographic hashes in SQLite — plaintext passwords are never persisted.
+    </p>
+    <div class="feature-grid">
+      <div class="feature-item">
+        <strong>Salted scrypt Hashing</strong>
+        <span>Memory-hard password derivation resistant to rainbow tables and GPU cracking.</span>
+      </div>
+      <div class="feature-item">
+        <strong>Account Lockout Guard</strong>
+        <span>Locks out accounts automatically for {{ thresholds.account_lockout_minutes }}m after {{ thresholds.account_lockout_failures }} failed tries.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card">
+    <h2>Create account</h2>
+    <p class="subtitle">Register a standard monitored account.</p>
+
+    <form method="POST" action="{{ url_for('register') }}" id="register-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" class="input" placeholder="e.g. jordan.lee"
+               value="{{ form_username|default('') }}" required minlength="3" maxlength="32" />
+      </div>
+
+      <div class="field">
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" class="input" placeholder="jordan@example.com"
+               value="{{ form_email|default('') }}" required />
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="pw-wrap">
+          <input id="password" name="password" type="password" class="input" placeholder="Min. 8 chars, mixed case, number, symbol" required />
+          <button type="button" class="pw-toggle" data-toggle-pw="password">Show</button>
+        </div>
+        <div class="strength-meter" id="strength-meter" aria-hidden="true">
+          <div class="strength-seg"></div>
+          <div class="strength-seg"></div>
+          <div class="strength-seg"></div>
+          <div class="strength-seg"></div>
+        </div>
+        <div class="strength-hint" id="strength-hint">Use uppercase, lowercase, a number, and a symbol.</div>
+      </div>
+
+      <div class="field">
+        <label for="confirm_password">Confirm Password</label>
+        <div class="pw-wrap">
+          <input id="confirm_password" name="confirm_password" type="password" class="input" placeholder="Re-enter password" required />
+          <button type="button" class="pw-toggle" data-toggle-pw="confirm_password">Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="register-submit">
+        Register Secure Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already registered? <a href="{{ url_for('login') }}">Return to sign in</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

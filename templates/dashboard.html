@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}My Security Activity — SecureWatch{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1>Account Security Activity</h1>
+      <p>Personal authentication history and risk monitoring for <span class="mono">{{ current_user.username }}</span>.</p>
+    </div>
+    <span class="badge badge-success">Session Verified</span>
+  </div>
+
+  <div class="kpi-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+    <div class="card">
+      <div class="kpi-label">Successful Logins (Recent)</div>
+      <div class="kpi-value kpi-accent mono">{{ total_success }}</div>
+      <div class="kpi-meta">Last IP: <span class="mono">{{ current_user.last_login_ip or 'N/A' }}</span></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Failed / Blocked Attempts</div>
+      <div class="kpi-value {% if total_failed > 0 %}kpi-danger{% endif %} mono">{{ total_failed }}</div>
+      <div class="kpi-meta">Monitored automatically by IDS</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Peak Event Risk Score</div>
+      <div class="kpi-value {% if max_risk >= 60 %}kpi-danger{% elif max_risk >= 35 %}kpi-warning{% else %}kpi-accent{% endif %} mono">{{ max_risk }}<span style="font-size:15px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">Account status: Active &amp; Protected</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Recent Login Events</h2>
+        <div class="card-sub">Showing the last 20 authentication events for your account.</div>
+      </div>
+    </div>
+
+    {% if events %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Status</th>
+              <th>IP Address</th>
+              <th>Risk Score</th>
+              <th>Flags</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in events %}
+              <tr>
+                <td class="mono" style="color:var(--text-secondary);">{{ ev.created_at.replace('T', ' ').replace('Z', '') }}</td>
+                <td>
+                  <span class="badge badge-{{ ev.status|lower }}">{{ ev.status }}</span>
+                </td>
+                <td class="mono">{{ ev.ip_address }}</td>
+                <td class="mono">{{ ev.risk_score }}/100</td>
+                <td>
+                  {% if ev.anomaly_flags %}
+                    {% for flag in ev.anomaly_flags %}
+                      <span class="flag-chip">{{ flag }}</span>
+                    {% endfor %}
+                  {% else %}
+                    <span style="color:var(--text-muted);">—</span>
+                  {% endif %}
+                </td>
+                <td style="color:var(--text-secondary);">{{ ev.failure_reason or 'Authenticated successfully' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No login history recorded yet.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
