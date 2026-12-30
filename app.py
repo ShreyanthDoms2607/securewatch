@@ -147,6 +147,11 @@ def index():
     return redirect(url_for("login"))
 
 
+@app.route("/favicon.ico")
+def favicon():
+    return Response(status=204)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if g.user:

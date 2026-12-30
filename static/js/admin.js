@@ -342,9 +342,9 @@
                 ? l.anomaly_flags.map((f) => `<span class="flag-chip">${escapeHtml(f)}</span>`).join("")
                 : `<span style="color:var(--text-muted);">—</span>`
             }</td>
-            <td style="color:var(--text-secondary);max-width:260px;">
+            <td style="color:var(--text-secondary);max-width:200px;">
               <div>${escapeHtml(l.failure_reason || "Verified login")}</div>
-              <div class="mono" style="font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(l.user_agent)}</div>
+              <div class="mono ua-truncate" title="${escapeHtml(l.user_agent)}">${escapeHtml(l.user_agent)}</div>
             </td>
           </tr>`
           )
